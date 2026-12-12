@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bhaskar Reader</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --text:#1a1a1a; --muted:#666; --line:#e7e7ee;
+    --accent:#e65100; --accent2:#ff7a1a; --chip:#fff3ec; --shadow:0 2px 10px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#121316; --card:#1c1e24; --text:#f1f1f1; --muted:#a8a8b3; --line:#2a2d36; --chip:#2a1f18; --shadow:0 2px 10px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Devanagari",Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);}
+  header{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,var(--accent),#c43e00);color:#fff;padding:14px 16px 10px;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  .toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .logo{width:38px;height:38px;border-radius:10px;background:#fff;color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;}
+  h1{font-size:20px;margin:0;line-height:1.1}
+  .sub{font-size:12px;opacity:.9;margin-top:2px}
+  .actions{display:flex;gap:8px;align-items:center;}
+  .iconbtn{background:rgba(255,255,255,.18);border:none;color:#fff;width:38px;height:38px;border-radius:10px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .iconbtn:active{transform:scale(.96)}
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 14px 0;margin:0 -2px;scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;border:none;background:rgba(255,255,255,.18);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .tab.active{background:#fff;color:var(--accent);}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-size:12px;color:var(--muted);}
+  .statusbar .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e7d32;margin-right:6px;vertical-align:middle;}
+  .statusbar .dot.busy{background:#f9a825;}
+  .statusbar .dot.err{background:#d32f2f;}
+  main{padding:0 14px 24px;max-width:860px;margin:0 auto;}
+  .card{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow);cursor:pointer;}
+  .card:active{transform:scale(.997)}
+  .thumb{width:118px;min-width:118px;height:88px;border-radius:10px;object-fit:cover;background:#ddd;}
+  .thumb.placeholder{display:flex;align-items:center;justify-content:center;font-size:28px;color:#bbb;background:linear-gradient(135deg,#f0f0f0,#ddd);}
+  @media (prefers-color-scheme: dark){ .thumb.placeholder{background:linear-gradient(135deg,#2a2d36,#3a3d46);color:#777;} }
+  .meta{flex:1;min-width:0;display:flex;flex-direction:column;}
+  .title{font-size:15px;line-height:1.4;font-weight:700;margin:0 0 6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .desc{font-size:12px;color:var(--muted);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:8px;}
+  .info{margin-top:auto;font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;}
+  .sourcepill{background:var(--chip);color:var(--accent);padding:2px 8px;border-radius:999px;font-weight:600;}
+  .empty,.errorbox{padding:30px 16px;text-align:center;color:var(--muted);}
+  .errorbox{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 0;}
+  .retry{margin-top:10px;background:var(--accent);color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;}
+  .spinner{width:28px;height:28px;border:3px solid #eee;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:30px auto;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:520px){ .thumb{width:96px;min-width:96px;height:76px;} .title{font-size:14px;-webkit-line-clamp:3;} .desc{display:none;} }
+  footer{padding:10px 16px 28px;text-align:center;font-size:11px;color:var(--muted);}
+  /* Reader overlay */
+  .reader{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column;}
+  .reader.show{display:flex;}
+  .reader-head{position:sticky;top:0;background:linear-gradient(135deg,var(--accent),#c43e00);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  .backbtn{background:rgba(255,255,255,.18);border:none;color:#fff;width:38px;height:38px;border-radius:10px;font-size:20px;cursor:pointer;}
+  .reader-head .rtitle{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .reader-body{overflow:auto;-webkit-overflow-scrolling:touch;flex:1;padding:16px;}
+  .article{max-width:860px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;}
+  .article-img{width:100%;max-height:320px;object-fit:cover;background:#ddd;display:block;}
+  .article-inner{padding:16px;}
+  .article h2{margin:0 0 10px;font-size:22px;line-height:1.35;}
+  .article .ameta{font-size:12px;color:var(--muted);margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;}
+  .article .acontent{font-size:16px;line-height:1.8;color:var(--text);}
+  .article .acontent p{margin:0 0 14px;}
+  .article .acontent img{max-width:100%;border-radius:10px;height:auto;}
+  .notice{margin-top:16px;padding:12px;border-radius:10px;background:var(--chip);color:var(--muted);font-size:12px;line-height:1.5;}
+  .loading-more{padding:16px;text-align:center;color:var(--muted);font-size:13px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="toprow">
+    <div class="brand">
+      <div class="logo">भ</div>
+      <div>
+        <h1>Bhaskar Reader</h1>
+        <div class="sub">साफ़ पढ़ें • बिना ads • in-app</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="iconbtn" id="refreshBtn" title="रिफ्रेश" aria-label="Refresh">&#x21bb;</button>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<div class="statusbar">
+  <div id="status"><span class="dot" id="dot"></span><span id="statusText">तैयार</span></div>
+  <div id="lastUpdated"></div>
+</div>
+<main id="feed"><div class="spinner"></div></main>
+<footer>खबरें सार्वजनिक RSS feeds से: dainikbhaskar.com • अनौपचारिक clean reader</footer>
+
+<div class="reader" id="reader">
+  <div class="reader-head">
+    <button class="backbtn" id="backBtn" aria-label="Back">&#8592;</button>
+    <div class="rtitle" id="readerHeadTitle">खबर</div>
+  </div>
+  <div class="reader-body">
+    <article class="article">
+      <img class="article-img" id="aImg" style="display:none" alt="">
+      <div class="article-inner">
+        <h2 id="aTitle"></h2>
+        <div class="ameta">
+          <span class="sourcepill">Dainik Bhaskar</span>
+          <span id="aTime"></span>
+        </div>
+        <div class="acontent" id="aContent"></div>
+        <div class="loading-more" id="aLoading" style="display:none">पूरी खबर लोड हो रही है…</div>
+        <div class="notice" id="aNotice" style="display:none"></div>
+      </div>
+    </article>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = [
+  { id:'national',  name:'देश',        url:'https://www.bhaskar.com/rss-v1--category-1061.xml' },
+  { id:'mp',        name:'मध्य प्रदेश', url:'https://www.bhaskar.com/rss-v1--category-1739.xml' },
+  { id:'up',        name:'उत्तर प्रदेश', url:'https://www.bhaskar.com/rss-v1--category-2052.xml' },
+  { id:'rajasthan', name:'राजस्थान',    url:'https://www.bhaskar.com/rss-v1--category-1740.xml' },
+  { id:'bihar',     name:'बिहार',       url:'https://www.bhaskar.com/rss-v1--category-3679.xml' },
+  { id:'intl',      name:'दुनिया',     url:'https://www.bhaskar.com/rss-v1--category-1125.xml' },
+  { id:'business',  name:'बिज़नेस',    url:'https://www.bhaskar.com/rss-v1--category-1051.xml' },
+  { id:'sports',    name:'स्पोर्ट्स',   url:'https://www.bhaskar.com/rss-v1--category-1053.xml' },
+  { id:'ent',       name:'मनोरंजन',    url:'https://www.bhaskar.com/rss-v1--category-3998.xml' },
+  { id:'tech',      name:'टेक-ऑटो',   url:'https://www.bhaskar.com/rss-v1--category-5707.xml' },
+  { id:'lifestyle', name:'लाइफस्टाइल', url:'https://www.bhaskar.com/rss-v1--category-7911.xml' },
+  { id:'dborig',    name:'DB ओरिजिनल', url:'https://www.bhaskar.com/rss-v1--category-4587.xml' },
+];
+const state = { cat: CATEGORIES[0].id, items: [], timer: null, loading: false, current: null };
+const feedEl = document.getElementById('feed');
+const statusText = document.getElementById('statusText');
+const dot = document.getElementById('dot');
+const lastUpdatedEl = document.getElementById('lastUpdated');
+
+function setStatus(text, mode){
+  statusText.textContent = text;
+  dot.className = 'dot' + (mode==='busy'?' busy': mode==='err'?' err':'');
+}
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function stripHtml(html){ const tmp=document.createElement('div'); tmp.innerHTML=html||''; return (tmp.textContent||tmp.innerText||'').replace(/\s+/g,' ').trim(); }
+function timeAgo(dateStr){
+  const d=new Date(dateStr); if(isNaN(d)) return '';
+  const diff=Math.floor((Date.now()-d.getTime())/1000);
+  if(diff<60) return 'अभी'; if(diff<3600) return Math.floor(diff/60)+' मिनट पहले';
+  if(diff<86400) return Math.floor(diff/3600)+' घंटे पहले'; return Math.floor(diff/86400)+' दिन पहले';
+}
+function fmtTime(d){ try{return d.toLocaleTimeString('hi-IN',{hour:'2-digit',minute:'2-digit'});}catch(e){return d.toLocaleTimeString();} }
+function extractImgFromItem(item){
+  if (item.enclosure && item.enclosure.link) return item.enclosure.link;
+  if (item.thumbnail) return item.thumbnail;
+  const src = (item.content || item.description || '');
+  const m = src.match(/<img[^>]+src=["']([^"']+)["']/i); if(m) return m[1];
+  const m2 = src.match(/https?:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|gif|webp)/i); return m2?m2[0]:'';
+}
+
+function buildTabs(){
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = CATEGORIES.map(c => `<button class="tab ${c.id===state.cat?'active':''}" data-id="${c.id}">${c.name}</button>`).join('');
+  tabs.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click', ()=>{
+    state.cat = btn.dataset.id; buildTabs(); loadFeed(false);
+  }));
+}
+
+async function fetchViaRss2Json(rssUrl){
+  const api = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl);
+  const res = await fetch(api, {cache:'no-store'});
+  if(!res.ok) throw new Error('rss2json http '+res.status);
+  const data = await res.json();
+  if(data.status !== 'ok' || !Array.isArray(data.items)) throw new Error('rss2json bad response');
+  return data.items.map(it => ({
+    title: stripHtml(it.title||''),
+    link: it.link || it.guid || '#',
+    pubDate: it.pubDate || '',
+    description: stripHtml(it.description || it.content || '').slice(0,400),
+    fullHtml: (it.content || it.description || ''),
+    image: extractImgFromItem(it)
+  }));
+}
+function parseXmlItems(xmlText){
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  return Array.from(doc.querySelectorAll('item')).map(it => {
+    const get = (tag) => { const el = it.getElementsByTagName(tag)[0]; return el ? el.textContent : ''; };
+    const getMedia = () => {
+      const m = it.getElementsByTagNameNS('*','content')[0] || it.getElementsByTagName('media:content')[0];
+      return m ? (m.getAttribute('url')||'') : '';
+    };
+    let img = getMedia();
+    const descRaw = get('description');
+    if(!img){ const m = descRaw.match(/https?:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|gif|webp)/i); if(m) img=m[0]; }
+    return {
+      title: stripHtml(get('title')),
+      link: (get('link')||get('guid')||'').trim(),
+      pubDate: get('pubDate'),
+      description: stripHtml(descRaw).slice(0,400),
+      fullHtml: descRaw,
+      image: img
+    };
+  }).filter(x=>x.title);
+}
+async function fetchViaAllOrigins(rssUrl){
+  const api = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(rssUrl);
+  const res = await fetch(api,{cache:'no-store'});
+  if(!res.ok) throw new Error('allorigins http '+res.status);
+  const text = await res.text();
+  const items = parseXmlItems(text);
+  if(!items.length) throw new Error('no items');
+  return items;
+}
+async function fetchDirect(rssUrl){
+  const res = await fetch(rssUrl,{cache:'no-store'});
+  if(!res.ok) throw new Error('direct http '+res.status);
+  const text = await res.text();
+  const items = parseXmlItems(text);
+  if(!items.length) throw new Error('no items');
+  return items;
+}
+async function fetchFeed(rssUrl){
+  const errors=[];
+  for (const fn of [fetchViaRss2Json, fetchViaAllOrigins, fetchDirect]){
+    try { return await fn(rssUrl); } catch(e){ errors.push(fn.name+': '+e.message); }
+  }
+  throw new Error(errors.join(' | '));
+}
+
+function render(items){
+  if(!items.length){ feedEl.innerHTML = '<div class="empty">कोई खबर नहीं मिली।</div>'; return; }
+  feedEl.innerHTML = items.map((it, idx) => {
+    const img = it.image
+      ? `<img class="thumb" loading="lazy" src="${esc(it.image)}" alt="" onerror="this.outerHTML='<div class=\\'thumb placeholder\\'>भ</div>'">`
+      : `<div class="thumb placeholder">भ</div>`;
+    const t = timeAgo(it.pubDate);
+    return `
+      <div class="card" data-idx="${idx}" role="button" tabindex="0">
+        ${img}
+        <div class="meta">
+          <div class="title">${esc(it.title)}</div>
+          <div class="desc">${esc(it.description)}</div>
+          <div class="info">
+            <span class="sourcepill">Dainik Bhaskar</span>
+            ${t ? `<span>${esc(t)}</span>` : ''}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+  feedEl.querySelectorAll('.card').forEach(card=>{
+    const open = ()=>{ const i = Number(card.dataset.idx); if(state.items[i]) openArticle(state.items[i]); };
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (e)=>{ if(e.key==='Enter') open(); });
+  });
+}
+
+function cacheKey(catId){ return 'bhaskar_cache_' + catId; }
+function saveCache(catId, items){ try{ localStorage.setItem(cacheKey(catId), JSON.stringify({ts:Date.now(), items})); }catch(e){} }
+function loadCache(catId){ try{ const raw=localStorage.getItem(cacheKey(catId)); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
+
+async function loadFeed(manual){
+  const cat = CATEGORIES.find(c=>c.id===state.cat) || CATEGORIES[0];
+  if(state.loading) return;
+  state.loading = true;
+  setStatus((manual?'रिफ्रेश हो रहा है…':'लोड हो रहा है…') + ' ('+cat.name+')','busy');
+  feedEl.innerHTML = '<div class="spinner"></div>';
+  const cached = loadCache(cat.id);
+  if(cached && cached.items && cached.items.length && !manual){
+    state.items = cached.items; render(cached.items);
+    setStatus('कैश से दिखाया • अपडेट हो रहा है…','busy');
+  }
+  try{
+    const items = await fetchFeed(cat.url);
+    state.items = items;
+    render(items);
+    saveCache(cat.id, items);
+    lastUpdatedEl.textContent = 'अपडेट: ' + fmtTime(new Date());
+    setStatus('अपडेटेड • '+items.length+' खबरें','ok');
+  }catch(err){
+    console.error(err);
+    if(cached && cached.items && cached.items.length){
+      state.items = cached.items; render(cached.items);
+      setStatus('नेटवर्क समस्या • कैश दिखा रहा हूँ','err');
+      lastUpdatedEl.textContent = 'पुराना: ' + fmtTime(new Date(cached.ts));
+    } else {
+      feedEl.innerHTML = `<div class="errorbox"><div style="font-weight:700;margin-bottom:6px;">खबरें लोड नहीं हो पाईं</div>
+        <div style="font-size:12px;">इंटरनेट/CORS की वजह से RSS fetch फेल हुआ।</div>
+        <div style="font-size:11px;margin-top:8px;color:var(--muted);word-break:break-word;">${esc(err.message)}</div>
+        <button class="retry" id="retryBtn">फिर कोशिश करें</button></div>`;
+      document.getElementById('retryBtn').onclick = ()=>loadFeed(true);
+      setStatus('लोड फेल','err');
+    }
+  } finally { state.loading = false; }
+}
+
+/* In-app reader */
+const reader = document.getElementById('reader');
+const aImg = document.getElementById('aImg');
+const aTitle = document.getElementById('aTitle');
+const aTime = document.getElementById('aTime');
+const aContent = document.getElementById('aContent');
+const aLoading = document.getElementById('aLoading');
+const aNotice = document.getElementById('aNotice');
+const readerHeadTitle = document.getElementById('readerHeadTitle');
+
+function closeReader(){
+  reader.classList.remove('show');
+  state.current = null;
+  // keep feed visible (no navigation away)
+}
+document.getElementById('backBtn').addEventListener('click', closeReader);
+history.pushState({app:'bhaskar'},'');
+window.addEventListener('popstate', ()=>{
+  if(reader.classList.contains('show')){ closeReader(); history.pushState({app:'bhaskar'},''); }
+});
+
+function sanitizeArticleHtml(html){
+  // allow basic tags
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html || '';
+  tmp.querySelectorAll('script,style,iframe,form,ins,ad,aside').forEach(n=>n.remove());
+  // convert to plain paragraphs if too messy
+  let text = (tmp.textContent || '').replace(/\s+/g,' ').trim();
+  return text;
+}
+
+function paragraphsFromText(text){
+  if(!text) return '';
+  // split on sentence groups / newlines
+  const parts = text.replace(/\r/g,'').split(/\n+|(?<=।)\s+|(?<=\.)\s{2,}/).map(s=>s.trim()).filter(Boolean);
+  if(!parts.length) return '';
+  return parts.map(p=>`<p>${esc(p)}</p>`).join('');
+}
+
+async function fetchFullArticle(url){
+  // try to fetch article page via CORS-friendly proxy and extract text
+  const proxy = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
+  const res = await fetch(proxy, {cache:'no-store'});
+  if(!res.ok) throw new Error('fetch failed');
+  const html = await res.text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+
+  // 1) JSON-LD articleBody
+  const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+  for (const s of scripts){
+    try{
+      const j = JSON.parse(s.textContent);
+      const objs = Array.isArray(j) ? j : [j];
+      for (const o of objs){
+        const body = o.articleBody || (o['@graph'] && o['@graph'].map(x=>x.articleBody).find(Boolean));
+        if(body && String(body).trim().length > 80){
+          return { text: String(body).trim(), source:'full' };
+        }
+      }
+    }catch(e){}
+  }
+  // 2) meta description / og:description
+  const og = doc.querySelector('meta[property="og:description"]')?.content || doc.querySelector('meta[name="description"]')?.content || '';
+  // 3) common selectors
+  const selectors = ['div[itemprop="articleBody"]','div.story-content','div.article-content','article','main','.db-story-content','.content','.story'];
+  let best = '';
+  for (const sel of selectors){
+    const el = doc.querySelector(sel);
+    if(el){
+      el.querySelectorAll('script,style,nav,header,footer,aside,form,button').forEach(n=>n.remove());
+      const t = (el.innerText || el.textContent || '').replace(/\s+/g,' ').trim();
+      if(t.length > best.length) best = t;
+    }
+  }
+  const picked = best.length > 120 ? best : (og || best);
+  if(picked && picked.length > 80) return { text: picked.trim(), source: best.length>120?'full':'summary' };
+  throw new Error('no content');
+}
+
+async function openArticle(item){
+  state.current = item;
+  reader.classList.add('show');
+  readerHeadTitle.textContent = item.title || 'खबर';
+  aTitle.textContent = item.title || '';
+  aTime.textContent = timeAgo(item.pubDate) || (item.pubDate ? new Date(item.pubDate).toLocaleString('hi-IN') : '');
+  if(item.image){
+    aImg.src = item.image; aImg.style.display='block';
+    aImg.onerror = ()=>{ aImg.style.display='none'; };
+  } else { aImg.style.display='none'; aImg.removeAttribute('src'); }
+
+  // show RSS content first
+  const rssText = stripHtml(item.fullHtml || item.description || '');
+  aContent.innerHTML = paragraphsFromText(rssText) || '<p>खबर लोड हो रही है…</p>';
+  aNotice.style.display='none';
+  aLoading.style.display='block';
+
+  try{
+    const full = await fetchFullArticle(item.link);
+    if(state.current !== item) return; // user navigated away
+    if(full && full.text && full.text.length > rssText.length + 40){
+      aContent.innerHTML = paragraphsFromText(full.text);
+      aLoading.style.display='none';
+      if(full.source === 'summary'){
+        aNotice.style.display='block';
+        aNotice.textContent = 'नोट: इस खबर का पूरा टेक्स्ट RSS/पेज से सीमित रूप में मिला, इसलिए सारांश दिखाया गया है।';
+      }
+    } else {
+      aLoading.style.display='none';
+      aNotice.style.display='block';
+      aNotice.textContent = 'नोट: पूरी खबर का टेक्स्ट इस स्रोत से पूरी तरह नहीं मिला; ऊपर RSS से मिला विवरण दिखाया गया है।';
+    }
+  }catch(e){
+    if(state.current !== item) return;
+    aLoading.style.display='none';
+    aNotice.style.display='block';
+    aNotice.textContent = 'नोट: पूरी खबर अभी फ़ेच नहीं हो पाई (नेटवर्क/CORS)। RSS से मिला विवरण ऊपर दिखाया गया है।';
+  }
+  document.querySelector('.reader-body').scrollTop = 0;
+}
+
+document.getElementById('refreshBtn').addEventListener('click', ()=>loadFeed(true));
+function startAutoRefresh(){ if(state.timer) clearInterval(state.timer); state.timer = setInterval(()=>loadFeed(false), 5*60*1000); }
+buildTabs(); loadFeed(false); startAutoRefresh();
+</script>
+</body>
+</html>
